@@ -20,6 +20,7 @@
 
     const DEFAULT_CONFIG = {
         stripTags: ['thinking', 'think', 'choice'],
+        stripDraftComments: true,
         collapseBlankLines: true,
         showRawButton: false,
     };
@@ -46,6 +47,7 @@
             const parsed = JSON.parse(raw);
             return {
                 stripTags: Array.isArray(parsed.stripTags) ? normalizeTags(parsed.stripTags) : [...DEFAULT_CONFIG.stripTags],
+                stripDraftComments: typeof parsed.stripDraftComments === 'boolean' ? parsed.stripDraftComments : DEFAULT_CONFIG.stripDraftComments,
                 collapseBlankLines: typeof parsed.collapseBlankLines === 'boolean' ? parsed.collapseBlankLines : DEFAULT_CONFIG.collapseBlankLines,
                 showRawButton: typeof parsed.showRawButton === 'boolean' ? parsed.showRawButton : DEFAULT_CONFIG.showRawButton,
             };
@@ -59,6 +61,7 @@
     const saveConfig = next => {
         config = {
             stripTags: normalizeTags(next.stripTags),
+            stripDraftComments: Boolean(next.stripDraftComments),
             collapseBlankLines: Boolean(next.collapseBlankLines),
             showRawButton: Boolean(next.showRawButton),
         };
@@ -73,9 +76,12 @@
     };
 
     const stripConfiguredTags = (text, stripTags = config.stripTags, collapseBlankLines = config.collapseBlankLines) => {
-        let result = String(text ?? '').replace(/<!--[\s\S]*?-->/g, comment =>
-            /^<!--\s*draft\s*:/i.test(comment) ? '' : comment
-        );
+        let result = String(text ?? '');
+        if (config.stripDraftComments) {
+            result = result.replace(/<!--[\s\S]*?-->/g, comment =>
+                /^<!--\s*draft\s*:/i.test(comment) ? '' : comment
+            );
+        }
         for (const tag of normalizeTags(stripTags)) {
             const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const pairedRe = new RegExp(`<${escaped}(?:\\s[^>]*)?>[\\s\\S]*?<\\/${escaped}>`, 'gi');
@@ -338,8 +344,12 @@ html[${SHOW_RAW_ATTR}="true"] .${BAR_CLASS} .th-copy-raw-wrap {
         modal.innerHTML = `
             <div class="th-copy-dialog" role="dialog" aria-modal="true" aria-label="快捷去标签复制设置">
                 <h3>快捷去标签复制设置</h3>
-                <p class="th-copy-hint">输入复制时自动剔除的标签名（英文逗号分隔）。左键「复制」输出过滤文本，右键或长按「复制」可直接复制原文。</p>
+                <p class="th-copy-hint">输入复制时自动剔除的标签名（英文逗号分隔）。点击「复制」时会应用下方设置。</p>
                 <input type="text" data-th-field="tags" placeholder="例如：thinking, think, choice, details" />
+                <label class="th-copy-check">
+                    <input type="checkbox" data-th-field="draft" />
+                    <span>复制时去掉草稿注释</span>
+                </label>
                 <label class="th-copy-check">
                     <input type="checkbox" data-th-field="collapse" />
                     <span>剔除标签后压缩多余空行</span>
@@ -365,6 +375,7 @@ html[${SHOW_RAW_ATTR}="true"] .${BAR_CLASS} .th-copy-raw-wrap {
                 const showRawVal = modal.querySelector('[data-th-field="showRaw"]').checked;
                 saveConfig({
                     stripTags: tagsVal,
+                    stripDraftComments: modal.querySelector('[data-th-field="draft"]').checked,
                     collapseBlankLines: collapseVal,
                     showRawButton: showRawVal,
                 });
@@ -382,6 +393,7 @@ html[${SHOW_RAW_ATTR}="true"] .${BAR_CLASS} .th-copy-raw-wrap {
 
     const openSettings = () => {
         const modal = ensureModal();
+        modal.querySelector('[data-th-field="draft"]').checked = config.stripDraftComments;
         modal.querySelector('[data-th-field="tags"]').value = config.stripTags.join(', ');
         modal.querySelector('[data-th-field="collapse"]').checked = config.collapseBlankLines;
         modal.querySelector('[data-th-field="showRaw"]').checked = config.showRawButton;
