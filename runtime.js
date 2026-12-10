@@ -1,5 +1,5 @@
 // 快捷去标签复制：在每层非系统消息左下角添加快捷复制栏（支持自定义剔除标签、右键/长按复制原文、跨主题自适应）。
-export const version = 1;
+export const version = 2;
 
 export function mount(updater) {
     const hostWindow = (() => {
@@ -338,6 +338,30 @@ html[${SHOW_RAW_ATTR}="true"] .${BAR_CLASS} .th-copy-raw-wrap {
         }
     };
 
+    function scanCurrentChat() {
+        const chat = hostWindow.SillyTavern?.getContext?.()?.chat;
+        if (!Array.isArray(chat)) throw Error('当前聊天不可读');
+        const names = new Map();
+        for (const message of chat) {
+            if (typeof message?.mes !== 'string') continue;
+            const opened = new Set();
+            // Comments, including an unfinished final comment, are never tag candidates.
+            const text = message.mes.replace(/<!--[\s\S]*?(?:-->|$)/g, '');
+            const tags = /<(\/?)([\p{L}_:][\p{L}\p{N}\p{M}_.:-]*)(\s+(?:[^<>"']|"[^"]*"|'[^']*')*?)?(\/?)>/gu;
+            for (const [, closing, name, attrs, selfClosing] of text.matchAll(tags)) {
+                const key = name.toLowerCase();
+                if (closing) {
+                    if (attrs || selfClosing || !opened.has(key)) continue;
+                } else if (!selfClosing) {
+                    opened.add(key);
+                    continue;
+                }
+                if (!names.has(key)) names.set(key, name);
+            }
+        }
+        return [...names.values()];
+    }
+
     const ensureModal = () => {
         let modal = doc.getElementById(MODAL_ID);
         if (modal) return modal;
@@ -348,6 +372,9 @@ html[${SHOW_RAW_ATTR}="true"] .${BAR_CLASS} .th-copy-raw-wrap {
                 <h3>快捷去标签复制设置</h3>
                 <p class="th-copy-hint">输入复制时自动剔除的标签名（英文逗号分隔）。点击「复制」时会应用下方设置。</p>
                 <input type="text" data-th-field="tags" placeholder="例如：thinking, think, choice, details" />
+                <button type="button" class="th-copy-modal-btn" data-th-scan>扫描当前聊天</button>
+                <p data-th-scan-status role="status"></p>
+                <div data-th-choices></div>
                 <label class="th-copy-check">
                     <input type="checkbox" data-th-field="draft" />
                     <span>复制时去掉草稿注释</span>
@@ -368,6 +395,41 @@ html[${SHOW_RAW_ATTR}="true"] .${BAR_CLASS} .th-copy-raw-wrap {
                 </div>
             </div>
         `;
+        const tagsInput = modal.querySelector('[data-th-field="tags"]');
+        const choices = modal.querySelector('[data-th-choices]');
+        const scanStatus = modal.querySelector('[data-th-scan-status]');
+        const syncChoices = () => {
+            const selected = new Set(normalizeTags(tagsInput.value).map(name => name.toLowerCase()));
+            for (const box of choices.querySelectorAll('input')) box.checked = selected.has(box.value.toLowerCase());
+        };
+        tagsInput.addEventListener('input', syncChoices);
+        choices.addEventListener('change', event => {
+            const box = event.target;
+            if (box.type !== 'checkbox') return;
+            const tags = normalizeTags(tagsInput.value).filter(name => name.toLowerCase() !== box.value.toLowerCase());
+            if (box.checked) tags.push(box.value);
+            tagsInput.value = tags.join(', ');
+            syncChoices();
+        });
+        modal.querySelector('[data-th-scan]').addEventListener('click', () => {
+            choices.replaceChildren();
+            try {
+                const names = scanCurrentChat();
+                for (const name of names) {
+                    const label = doc.createElement('label');
+                    label.className = 'th-copy-check';
+                    const box = doc.createElement('input');
+                    box.type = 'checkbox';
+                    box.value = name;
+                    label.append(box, doc.createTextNode(name));
+                    choices.appendChild(label);
+                }
+                syncChoices();
+                scanStatus.textContent = names.length ? `发现 ${names.length} 种标签，勾选要过滤的标签后保存。` : '当前聊天没有可过滤的标签。';
+            } catch {
+                scanStatus.textContent = '无法读取当前聊天，请打开聊天后再试。';
+            }
+        });
         modal.querySelector('[data-th-update]').addEventListener('click', () => updater.act());
         modal.addEventListener('click', event => {
             if (event.target === modal || event.target.closest('[data-th-modal="cancel"]')) {
@@ -412,6 +474,8 @@ html[${SHOW_RAW_ATTR}="true"] .${BAR_CLASS} .th-copy-raw-wrap {
         modal.querySelector('[data-th-field="tags"]').value = config.stripTags.join(', ');
         modal.querySelector('[data-th-field="collapse"]').checked = config.collapseBlankLines;
         modal.querySelector('[data-th-field="showRaw"]').checked = config.showRawButton;
+        modal.querySelector('[data-th-choices]').replaceChildren();
+        modal.querySelector('[data-th-scan-status]').textContent = '';
         renderUpdate();
         modal.classList.add('open');
     };
