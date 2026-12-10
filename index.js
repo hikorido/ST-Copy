@@ -1,5 +1,5 @@
 // Stable Tavern Helper entry point. Install only the version selected in Settings.
-const bundled = { version: 1, commit: '8936fc75f4c5d501f0f751b0a7027a8df7c1683c' };
+const bundled = { version: 2, commit: 'eb89d850a76dc8a0946f6c98745e6af53c92d4d6' };
 const releaseURL = 'https://raw.githubusercontent.com/hikorido/ST-Copy/main/release.json';
 const installedKey = 'st_copy_installed_release_v1';
 const storage = () => window.top.localStorage;
