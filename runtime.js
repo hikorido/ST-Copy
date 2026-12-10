@@ -1,5 +1,6 @@
 // 快捷去标签复制：在每层非系统消息左下角添加快捷复制栏（支持自定义剔除标签、右键/长按复制原文、跨主题自适应）。
-export const version = 2;
+export const version = 3;
+export const displayVersion = '2.1';
 
 export function mount(updater) {
     const hostWindow = (() => {
@@ -91,9 +92,12 @@ export function mount(updater) {
             result = result.replace(pairedRe, '').replace(selfClosingRe, '');
         }
         if (collapseBlankLines) {
-            result = result.replace(/\n{3,}/g, '\n\n');
+            // Keep one paragraph break, using the original line-ending style.
+            result = result.replace(/(\r?\n)(?:[^\S\r\n]*\r?\n){2,}/g, '$1$1');
         }
-        return result.trim();
+        // Trim blank edge lines without trimming indentation from a line of text.
+        if (!result.trim()) return '';
+        return result.replace(/^(?:[^\S\r\n]*\r?\n)+|(?:\r?\n[^\S\r\n]*)+$/g, '');
     };
 
     const CSS = `
@@ -176,6 +180,7 @@ html[${SHOW_RAW_ATTR}="true"] .${BAR_CLASS} .th-copy-raw-wrap {
 #${MODAL_ID} .th-copy-dialog {
   width: 100%;
   max-width: 420px;
+  box-sizing: border-box;
   padding: 18px;
   border-radius: 14px;
   background: var(--hm-card-bg, var(--SmartThemeBlurTintColor, #1e242b));
@@ -184,8 +189,39 @@ html[${SHOW_RAW_ATTR}="true"] .${BAR_CLASS} .th-copy-raw-wrap {
   box-shadow: 0 16px 42px rgba(0, 0, 0, 0.32);
   font-family: inherit;
 }
+#${MODAL_ID} .th-copy-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+#${MODAL_ID} .th-copy-release {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  white-space: nowrap;
+  color: var(--hm-reading-muted, var(--SmartThemeEmColor, #a9b1bc));
+  font-size: 12px;
+}
+#${MODAL_ID} [data-th-update] {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 14px;
+}
+#${MODAL_ID} [data-th-update]:disabled { opacity: .6; cursor: wait; }
+#${MODAL_ID} [data-th-update]:focus-visible { outline: 2px solid currentColor; }
+#${MODAL_ID} [data-th-status] { margin: 0; font-size: 12px; }
 #${MODAL_ID} h3 {
-  margin: 0 0 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin: 0;
   font-size: 15px;
   font-weight: 600;
 }
@@ -369,7 +405,16 @@ html[${SHOW_RAW_ATTR}="true"] .${BAR_CLASS} .th-copy-raw-wrap {
         modal.id = MODAL_ID;
         modal.innerHTML = `
             <div class="th-copy-dialog" role="dialog" aria-modal="true" aria-label="快捷去标签复制设置">
-                <h3>快捷去标签复制设置</h3>
+                <div class="th-copy-heading">
+                    <h3>快捷去标签复制设置</h3>
+                    <div class="th-copy-release">
+                        <span>V${displayVersion}</span>
+                        <button type="button" data-th-update>
+                            <i class="fa-solid fa-arrows-rotate" data-th-update-icon aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+                <p data-th-status role="status" aria-live="polite"></p>
                 <p class="th-copy-hint">输入复制时自动剔除的标签名（英文逗号分隔）。点击「复制」时会应用下方设置。</p>
                 <input type="text" data-th-field="tags" placeholder="例如：thinking, think, choice, details" />
                 <button type="button" class="th-copy-modal-btn" data-th-scan>扫描当前聊天</button>
@@ -387,8 +432,6 @@ html[${SHOW_RAW_ATTR}="true"] .${BAR_CLASS} .th-copy-raw-wrap {
                     <input type="checkbox" data-th-field="showRaw" />
                     <span>显示独立的「原文」按钮</span>
                 </label>
-                <p data-th-status role="status"></p>
-                <button type="button" class="th-copy-modal-btn" data-th-update></button>
                 <div class="th-copy-actions">
                     <button type="button" class="th-copy-modal-btn" data-th-modal="cancel">取消</button>
                     <button type="button" class="th-copy-modal-btn primary" data-th-modal="save">保存</button>
@@ -462,9 +505,16 @@ html[${SHOW_RAW_ATTR}="true"] .${BAR_CLASS} .th-copy-raw-wrap {
         const modal = doc.getElementById(MODAL_ID);
         if (!modal) return;
         const { message, label, busy } = updater.state();
-        modal.querySelector('[data-th-status]').textContent = `当前版本 v${version} · ${message}`;
+        const hasUpdate = label.startsWith('更新到');
+        const error = message.includes('失败');
+        modal.querySelector('[data-th-status]').textContent = error ? message : '';
         const button = modal.querySelector('[data-th-update]');
-        button.textContent = label;
+        const description = busy ? message : `${label}（${message}）`;
+        button.title = description;
+        button.setAttribute('aria-label', description);
+        modal.querySelector('[data-th-update-icon]').className = hasUpdate
+            ? 'fa-solid fa-download'
+            : 'fa-solid fa-arrows-rotate';
         button.disabled = busy;
     };
 

@@ -15,6 +15,12 @@ function valid(release) {
         typeof release.commit === 'string' && /^[0-9a-f]{40}$/.test(release.commit);
 }
 
+function versionLabel(release) {
+    return typeof release.displayVersion === 'string' && /^\d+(?:\.\d+){1,2}$/.test(release.displayVersion)
+        ? 'V' + release.displayVersion
+        : 'v' + release.version;
+}
+
 async function download(release) {
     if (!valid(release)) throw Error('无效的版本信息');
     const url = `https://cdn.jsdelivr.net/gh/hikorido/ST-Copy@${release.commit}/runtime.js`;
@@ -24,7 +30,7 @@ async function download(release) {
 }
 
 const updater = {
-    state: () => ({ message, busy, label: candidate ? '更新到 v' + candidate.version : '检查更新' }),
+    state: () => ({ message, busy, label: candidate ? '更新到 ' + versionLabel(candidate) : '检查更新' }),
     async act() {
         if (busy || !alive) return;
         busy = true;
@@ -45,7 +51,7 @@ const updater = {
                     throw Error('版本信息不一致');
                 }
                 candidate = release.version > current.version ? release : null;
-                message = candidate ? '有更新 v' + release.version : '已是最新版本';
+                message = candidate ? '有更新 ' + versionLabel(release) : '已是最新版本';
             } else {
                 const next = await download(target);
                 if (!alive) return;
