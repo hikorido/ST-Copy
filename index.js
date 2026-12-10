@@ -73,7 +73,9 @@
     };
 
     const stripConfiguredTags = (text, stripTags = config.stripTags, collapseBlankLines = config.collapseBlankLines) => {
-        let result = String(text ?? '');
+        let result = String(text ?? '').replace(/<!--[\s\S]*?-->/g, comment =>
+            /^<!--\s*draft\s*:/i.test(comment) ? '' : comment
+        );
         for (const tag of normalizeTags(stripTags)) {
             const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const pairedRe = new RegExp(`<${escaped}(?:\\s[^>]*)?>[\\s\\S]*?<\\/${escaped}>`, 'gi');
