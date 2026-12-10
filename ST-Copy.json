@@ -1,0 +1,17 @@
+{
+  "type": "script",
+  "enabled": true,
+  "name": "快捷去标签复制",
+  "id": "b8c4e2a1-5f39-4d7c-9a12-7e6f8c3d9014",
+  "content": "import 'https://cdn.jsdelivr.net/gh/hikorido/ST-Copy@main/index.js';",
+  "info": "在每层非系统消息左下角（.mes_block 末尾）添加快捷复制栏，兼容晦明及各类酒馆主题。\n\n默认采用极简二按钮：左键「复制」自动剔除指定标签（默认 thinking, think, choice），右键或长按复制原文；点击 ⚙ 可自定义过滤标签及开启独立的「原文」按钮。",
+  "button": {
+    "enabled": false,
+    "buttons": []
+  },
+  "data": {},
+  "export_with": {
+    "data": true,
+    "button": true
+  }
+}
