@@ -1,5 +1,6 @@
 // 快捷去标签复制：在每层非系统消息左下角添加快捷复制栏（支持自定义剔除标签、右键/长按复制原文、跨主题自适应）。
 export const version = 3;
+export const displayVersion = '2.1';
 
 export function mount(updater) {
     const hostWindow = (() => {
@@ -407,7 +408,7 @@ html[${SHOW_RAW_ATTR}="true"] .${BAR_CLASS} .th-copy-raw-wrap {
                 <div class="th-copy-heading">
                     <h3>快捷去标签复制设置</h3>
                     <div class="th-copy-release">
-                        <span>V${version}.0</span>
+                        <span>V${displayVersion}</span>
                         <button type="button" data-th-update>
                             <i class="fa-solid fa-arrows-rotate" data-th-update-icon aria-hidden="true"></i>
                         </button>
