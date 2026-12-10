@@ -91,9 +91,12 @@ export function mount(updater) {
             result = result.replace(pairedRe, '').replace(selfClosingRe, '');
         }
         if (collapseBlankLines) {
-            result = result.replace(/\n{3,}/g, '\n\n');
+            // Keep one paragraph break, using the original line-ending style.
+            result = result.replace(/(\r?\n)(?:[^\S\r\n]*\r?\n){2,}/g, '$1$1');
         }
-        return result.trim();
+        // Trim blank edge lines without trimming indentation from a line of text.
+        if (!result.trim()) return '';
+        return result.replace(/^(?:[^\S\r\n]*\r?\n)+|(?:\r?\n[^\S\r\n]*)+$/g, '');
     };
 
     const CSS = `
