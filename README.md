@@ -20,8 +20,16 @@ import 'https://cdn.jsdelivr.net/gh/hikorido/ST-Copy@main/index.js';
 
 导入文件保留了原脚本名称和 ID。不同版本的酒馆助手可能会以不同方式处理已有条目，已安装用户请优先使用上面的编辑方式。
 
-## 发布更新
+## 在设置中更新
 
-将修改提交到 `main` 分支的 [index.js](./index.js)。用户下次刷新酒馆时，脚本会从 jsDelivr 加载该分支的版本，无需重新导入 JSON。分支链接有 CDN 缓存，提交后可能要过一段时间才会看到更新。加载脚本需要能访问 jsDelivr。
+点击消息下的齿轮，可以看到实际运行的版本号。点「检查更新」，发现新版后再点「更新到 v…」即可切换。成功后复制栏立即可用，下次打开酒馆会加载已选择的版本。检查或下载失败时可重试。版本检查需要能访问 GitHub，下载需要能访问 jsDelivr。
 
-[酒馆助手脚本库文档](https://n0vi028.github.io/JS-Slash-Runner-Doc/guide/基本用法/脚本库.html) · [jsDelivr 缓存说明](https://www.jsdelivr.com/documentation#id-caching)
+之前使用 `@main/index.js` 的用户，在入口的 CDN 缓存更新后刷新一次即可获得此功能。仍使用内嵌旧脚本的用户请按上方「从旧版切换」安装。
+
+## 维护者发布步骤
+
+1. 修改 `runtime.js`，将导出的整数 `version` 加一。模块顶层应保持无副作用，沿用 `mount(updater)` 接口。将该文件提交到仓库，记录包含它的完整 40 位提交 SHA。
+2. 在 `main` 的 `release.json` 中写入相同版本号和该 SHA。先确保提交可访问，再发布清单。通过 PR 发布时保留该代码提交（可使用 merge commit）；若 squash 或 rebase 改写了 SHA，应把清单更新为可长期访问的代码提交。
+3. 用设置里的「检查更新」检查版本，再点更新并测试复制。单独修改 README 无需更改版本或清单。入口 `index.js` 内置的首版提交也应保持可访问。
+
+[酒馆助手脚本库文档](https://n0vi028.github.io/JS-Slash-Runner-Doc/guide/基本用法/脚本库.html)
